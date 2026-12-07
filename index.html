@@ -297,6 +297,7 @@
 
       <label>How many years will they pay?</label>
       <div class="chips" id="yearChips">
+        <button class="chip" data-years="0">0 · lump sum only</button>
         <button class="chip" data-years="5">5 years</button>
         <button class="chip active" data-years="10">10 years</button>
         <button class="chip" data-years="15">15 years</button>
@@ -304,8 +305,8 @@
       </div>
       <div style="margin-top:12px">
         <div class="range-row"><span>Payment period</span><b><span id="payYearsLabel">10</span> years</b></div>
-        <input type="range" id="payYears" min="1" max="25" value="10" />
-        <div class="range-row"><span>1 year</span><span>25 years</span></div>
+        <input type="range" id="payYears" min="0" max="25" value="10" />
+        <div class="range-row"><span>0 years</span><span>25 years</span></div>
         <p class="hint" id="payEndHint"></p>
       </div>
 
@@ -464,7 +465,7 @@ function calculate(){
   var retireAge = clamp(Math.round(num('retireAge',65)), startAge+5, 80);
   var lump = Math.max(0, num('lumpSum', 5000));
   var monthly = Math.max(0, num('monthly', 100));
-  var payYears = clamp(Math.round(num('payYears',10)), 1, 25);
+  var payYears = clamp(Math.round(num('payYears',10)), 0, 25);
   var rateCons = clamp(num('rateCons', 4), 0, 10);
   var rateMod = clamp(num('rateMod', 6), 0, 10);
   var rateOpt = clamp(num('rateOpt', 8), 0, 10);
@@ -475,7 +476,9 @@ function calculate(){
   $('rateOptLabel').textContent = fmtRate(rateOpt);
   $('childAgeRange').value = startAge;
   var endAge = startAge + payYears;
-  $('payEndHint').textContent = 'Payments run from age ' + startAge + ' to age ' + endAge + ' — then no more payments, and the balance keeps compounding to age ' + retireAge + '.';
+  $('payEndHint').textContent = payYears === 0
+    ? 'No monthly payments — just the starting amount, and it keeps compounding to age ' + retireAge + '.'
+    : 'Payments run from age ' + startAge + ' to age ' + endAge + ' — then no more payments, and the balance keeps compounding to age ' + retireAge + '.';
 
   var rowsCons = project(startAge, retireAge, lump, monthly, payYears, rateCons);
   var rows = project(startAge, retireAge, lump, monthly, payYears, rateMod);
@@ -511,17 +514,21 @@ function calculate(){
   }).join('');
 
   $('statPaid').textContent = fmt.format(totalPaid);
-  $('statPaidDetail').textContent = fmt.format(lump) + ' to start + ' + fmt.format(monthly) + '/mo × ' + payYears + ' yrs';
+  $('statPaidDetail').textContent = payYears === 0
+    ? fmt.format(lump) + ' to start — no monthly payments'
+    : fmt.format(lump) + ' to start + ' + fmt.format(monthly) + '/mo × ' + payYears + ' yrs';
   $('statGrowth').textContent = fmt.format(growth);
   $('statEndVal').textContent = fmt.format(endRow.balance);
-  $('statEndDetail').textContent = 'Moderate · At age ' + endAge + ', when payments stop — then it keeps growing for ' + (retireAge - endAge) + ' more years with nothing else paid in';
+  $('statEndDetail').textContent = payYears === 0
+    ? 'Moderate · The starting amount at age ' + startAge + ' — then it keeps growing for ' + (retireAge - endAge) + ' more years with nothing else paid in'
+    : 'Moderate · At age ' + endAge + ', when payments stop — then it keeps growing for ' + (retireAge - endAge) + ' more years with nothing else paid in';
 
-  $('talkTrack').innerHTML = '💬 <b>Say it like this:</b> “If you start ' + (name ? name : 'your child') + ' with <b>' + fmt.format(lump) + '</b> and add <b>' + fmt.format(monthly) + ' a month for ' + payYears + ' years</b>, you\'ll have put in ' + fmt.format(totalPaid) + ' total — and then you stop paying. I\'ll show you three pictures, not one promise: <b>Conservative at ' + fmtRate(rateCons) + '%: ' + fmt.format(finalCons.balance) + '</b>, <b>Moderate at ' + fmtRate(rateMod) + '%: ' + fmt.format(final.balance) + '</b>, and <b>Optimistic at ' + fmtRate(rateOpt) + '%: ' + fmt.format(finalOpt.balance) + '</b> by age ' + retireAge + ' — all from compounding on the full balance, with nothing more paid in after age ' + endAge + '.”';
+  $('talkTrack').innerHTML = '💬 <b>Say it like this:</b> “If you start ' + (name ? name : 'your child') + ' with <b>' + fmt.format(lump) + '</b>' + (payYears === 0 ? ' and put nothing more in after that' : ' and add <b>' + fmt.format(monthly) + ' a month for ' + payYears + ' years</b>') + ', you\'ll have put in ' + fmt.format(totalPaid) + ' total' + (payYears === 0 ? '.' : ' — and then you stop paying.') + ' I\'ll show you three pictures, not one promise: <b>Conservative at ' + fmtRate(rateCons) + '%: ' + fmt.format(finalCons.balance) + '</b>, <b>Moderate at ' + fmtRate(rateMod) + '%: ' + fmt.format(final.balance) + '</b>, and <b>Optimistic at ' + fmtRate(rateOpt) + '%: ' + fmt.format(finalOpt.balance) + '</b> by age ' + retireAge + ' — all from compounding on the full balance' + (payYears === 0 ? '.”' : ', with nothing more paid in after age ' + endAge + '.”');
 
   $('chart').innerHTML = buildChart(rowsCons, rows, rowsOpt, startAge, retireAge);
 
   var mileAges = [
-    {label:'Payments end · Age '+endAge, age:endAge, note:payYears+' years of paying, done'},
+    {label:'Payments end · Age '+endAge, age:endAge, note:payYears === 0 ? 'Lump sum only — nothing more paid in' : payYears+' years of paying, done'},
     {label:'Age 18 · Moderate', age:18, note:'College / first steps'},
     {label:'Age 40 · Moderate', age:40, note:'Mid-career'},
     {label:'Age '+retireAge+' · Moderate', age:retireAge, note:'Retirement'}
@@ -555,7 +562,7 @@ function calculate(){
     +   '<div><small>Parent phone</small><strong>'+esc(parentPhone || '—')+'</strong></div>'
     +   '<div><small>Parent email</small><strong>'+esc(parentEmail || '—')+'</strong></div>'
     + '</div>'
-    + '<div class="ps-plan"><span>Starting amount: '+fmt.format(lump)+'</span><span>Monthly: '+fmt.format(monthly)+'</span><span>Pay for: '+payYears+' years (to age '+endAge+')</span><span>Total paid in: '+fmt.format(totalPaid)+'</span><span>Shown to age '+retireAge+'</span></div>'
+    + '<div class="ps-plan"><span>Starting amount: '+fmt.format(lump)+'</span><span>Monthly: '+fmt.format(monthly)+'</span><span>'+(payYears === 0 ? 'Lump sum only — no monthly payments' : 'Pay for: '+payYears+' years (to age '+endAge+')')+'</span><span>Total paid in: '+fmt.format(totalPaid)+'</span><span>Shown to age '+retireAge+'</span></div>'
     + '<div class="ps-headline"><small>Moderate scenario · '+fmtRate(rateMod)+'% assumed credit · Projected cash value at age '+retireAge+'</small><div class="ps-amount">'+fmt.format(final.balance)+'</div><p>From '+fmt.format(totalPaid)+' total paid in — about '+multiple.toFixed(1)+'× what the family put in. Projected growth: '+fmt.format(growth)+'.</p></div>'
     + '<div class="ps-scen">'
     +   '<div><small>Conservative · '+fmtRate(rateCons)+'%</small><strong>'+fmt.format(finalCons.balance)+'</strong><p>at age '+retireAge+' · '+fmt.format(endCons.balance)+' when payments end (age '+endAge+')</p></div>'
@@ -574,7 +581,7 @@ function calculate(){
     + 'Child: ' + (name || '(not named)') + ', age ' + startAge + ' today\n\n'
     + 'PLAN\n'
     + 'Starting amount: ' + fmt.format(lump) + '\n'
-    + 'Monthly payment: ' + fmt.format(monthly) + ' for ' + payYears + ' years (to age ' + endAge + ')\n'
+    + (payYears === 0 ? 'Monthly payment: none — lump sum only\n' : 'Monthly payment: ' + fmt.format(monthly) + ' for ' + payYears + ' years (to age ' + endAge + ')\n')
     + 'Total paid in: ' + fmt.format(totalPaid) + '\n\n'
     + 'THREE SCENARIOS at age ' + retireAge + ' (average annual credited interest, compounded monthly on the accumulated balance):\n'
     + '• Conservative ' + fmtRate(rateCons) + '%: ' + fmt.format(finalCons.balance) + '  (at end of payments, age ' + endAge + ': ' + fmt.format(endCons.balance) + ')\n'
